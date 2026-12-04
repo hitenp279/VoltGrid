@@ -8,12 +8,26 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node src/database/seed.js",
-    "test": "node test/test_backend.js"
+    "pg:migrate": "node src/database/migrate.js",
+    "pg:seed": "node src/database/postgresSeed.js",
+    "pg:verify": "node src/database/verifyPostgresFoundation.js",
+    "test": "node test/test_backend.js",
+    "test:stage2": "node test/test_stage2_postgres_api.js",
+    "test:stage2c": "node test/test_stage2c_grid_load.js",
+    "test:stage2c2": "node test/test_stage2c2_grid_semantics.js",
+    "test:stage2c3": "node test/test_stage2c3_feeder_400a.js",
+    "test:stage2d": "node test/test_stage2d_auth.js",
+    "test:stage3": "node test/test_stage3_integration.js",
+    "test:stage4": "node test/test_stage4_ml.js",
+    "test:stage5": "node test/test_stage5_readiness.js",
+    "test:user-fk": "node test/test_user_session_fk.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "firebase-admin": "^14.5.1",
+    "pg": "^8.23.1",
     "sqlite3": "^5.1.7"
   },
   "devDependencies": {

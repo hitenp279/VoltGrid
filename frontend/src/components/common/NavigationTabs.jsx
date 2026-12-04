@@ -28,15 +28,15 @@ export default function NavigationTabs() {
 
     return (
       <nav className="border-b border-[#D8C7AF] dark:border-[#1E3352] bg-[#FFF9EE]/85 dark:bg-[#0E192B]/90 px-4 sm:px-6 lg:px-8 transition-colors">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-4 sm:gap-7 overflow-x-auto no-scrollbar min-w-0">
             {adminTabs.map(tab => {
               const isActive = adminNavTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   onClick={() => setAdminNavTab(tab.id)}
-                  className={`py-3 text-xs sm:text-sm border-b-2 font-medium transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+                  className={`py-3 min-h-[44px] text-xs sm:text-sm border-b-2 font-medium transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                     isActive
                       ? 'border-[#172A46] text-[#172A46] dark:border-[#E8DCC8] dark:text-[#FFF8EA] font-semibold'
                       : 'border-transparent text-[#556880] hover:text-[#172A46] dark:text-[#8CA2BF] dark:hover:text-[#FFF8EA]'
@@ -85,15 +85,15 @@ export default function NavigationTabs() {
 
   return (
     <nav className="border-b border-[#D8C7AF] dark:border-[#1E3352] bg-[#FFF9EE]/85 dark:bg-[#0E192B]/90 px-4 sm:px-6 lg:px-8 transition-colors">
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
-        <div className="flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+        <div className="flex items-center gap-4 sm:gap-7 overflow-x-auto no-scrollbar min-w-0">
           {userTabs.map(tab => {
             const isActive = userNavTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setUserNavTab(tab.id)}
-                className={`py-3 text-xs sm:text-sm border-b-2 font-medium transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+                className={`py-3 min-h-[44px] text-xs sm:text-sm border-b-2 font-medium transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'border-[#172A46] text-[#172A46] dark:border-[#E8DCC8] dark:text-[#FFF8EA] font-semibold'
                     : 'border-transparent text-[#556880] hover:text-[#172A46] dark:text-[#8CA2BF] dark:hover:text-[#FFF8EA]'

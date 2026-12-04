@@ -1,19 +1,30 @@
 import React from 'react';
 import { useGridApp } from '../../context/GridAppContext';
-import { ArrowRight, Zap, Shield, BatteryCharging, Gauge, MapPin } from 'lucide-react';
+import { ArrowRight, Shield, BatteryCharging, MapPin } from 'lucide-react';
+import { indexSubstationFeeders, formatVehicleRegistration } from '../../utils/gridHelpers';
 
 export default function UserDashboard() {
   const {
     auth,
     activeSession,
     stations,
+    telemetry,
     setUserNavTab,
     setSelectedStationId,
     isCritical
   } = useGridApp();
 
   const user = auth.user;
+  const userPlate = formatVehicleRegistration(user?.plate || user?.licensePlate);
   const isCharging = auth.isAuthenticated && activeSession.isActive;
+  const activeStation = isCharging ? stations.find(s => s.id === activeSession.stationId) : null;
+  const activeSubstationId = activeStation?.substationId || activeSession.substationId || null;
+  const { substationMap } = indexSubstationFeeders(telemetry);
+  const activeFeeder = activeSubstationId ? substationMap.get(activeSubstationId) : null;
+  const activeFeederProtected = activeFeeder
+    ? (Boolean(activeFeeder.protectionActive) || activeFeeder.action === 'THROTTLE_POWER' || activeFeeder.thresholdState === 'OVERLOAD' || Boolean(activeFeeder.isStressSimulated))
+    : isCritical;
+  const activeFeederAtCap = Boolean(activeFeeder && !activeFeederProtected && activeFeeder.thresholdState === 'CRITICAL');
 
   return (
     <div className="space-y-7">
@@ -29,9 +40,11 @@ export default function UserDashboard() {
               <span className="flex items-center gap-2 flex-wrap">
                 <span>Vehicle:</span>
                 <span className="text-[#172A46] dark:text-[#FFF8EA] font-semibold">{user?.vehicle || 'Tesla Model Y Dual Motor'}</span>
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#FFF8EA] dark:bg-[#0B1422] border border-[#D8C7AF] dark:border-[#1E3352] text-[#172A46] dark:text-[#E8DCC8] font-bold">
-                  {user?.plate || 'DL-01-EV-4092'}
-                </span>
+                {userPlate && (
+                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#FFF8EA] dark:bg-[#0B1422] border border-[#D8C7AF] dark:border-[#1E3352] text-[#172A46] dark:text-[#E8DCC8] font-bold">
+                    {userPlate}
+                  </span>
+                )}
               </span>
             ) : (
               <span>Public Guest Mode • Real-time station availability & grid dispatch status</span>
@@ -41,9 +54,25 @@ export default function UserDashboard() {
 
         {/* Grid Feeder Status Pill */}
         <div className="flex items-center gap-2 text-xs font-mono bg-[#FFF8EA] dark:bg-[#121F33] px-3.5 py-1.5 rounded-full border border-[#D8C7AF] dark:border-[#1E3352] self-start sm:self-auto shadow-xs">
-          <span className={`w-2 h-2 rounded-full shrink-0 ${isCritical ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500 dark:bg-emerald-400'}`} />
-          <span className={isCritical ? 'text-rose-700 dark:text-rose-400 font-bold' : 'text-[#172A46] dark:text-[#E8DCC8] font-medium'}>
-            Feeder: {isCritical ? 'High Demand (Throttled)' : 'Normal (230V Nominal)'}
+          <span className={`w-2 h-2 rounded-full shrink-0 ${
+            activeFeederProtected
+              ? 'bg-rose-500 animate-pulse'
+              : activeFeederAtCap
+                ? 'bg-sky-500'
+                : 'bg-emerald-500 dark:bg-emerald-400'
+          }`} />
+          <span className={
+            activeFeederProtected
+              ? 'text-rose-700 dark:text-rose-400 font-bold'
+              : activeFeederAtCap
+                ? 'text-sky-700 dark:text-sky-300 font-semibold'
+                : 'text-[#172A46] dark:text-[#E8DCC8] font-medium'
+          }>
+            {activeFeederProtected
+              ? 'Feeder: Grid Protection Active'
+              : activeFeederAtCap
+                ? `Feeder: Full Capacity (${activeFeeder.feederCurrentA} / ${activeFeeder.feederLimitA} A)`
+                : 'Feeder: Normal (230V Nominal)'}
           </span>
         </div>
       </div>
@@ -57,7 +86,7 @@ export default function UserDashboard() {
               <p className="text-sm font-bold text-[#172A46] dark:text-[#FFF8EA]">Public EV Charger Network</p>
             </div>
             <p className="text-xs text-[#556880] dark:text-[#8CA2BF] max-w-xl leading-relaxed font-medium">
-              Explore nearby rapid and ultra-fast charging depots in the DLF CyberCity grid district. Select any available charger bay to inspect power output, connector formats, and live tariff rates.
+              Explore nearby rapid and AC charging hubs across the Mumbai &amp; Navi Mumbai demo network (60 kW DC / 22 kW AC). Select any available charger bay to inspect connector formats and live tariff rates.
             </p>
           </div>
           <button
@@ -105,9 +134,9 @@ export default function UserDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 font-mono">
             <div>
               <span className="text-[10px] text-[#556880] dark:text-[#8CA2BF] uppercase font-bold block mb-1">Battery Level</span>
-              <div className="flex items-baseline gap-1">
+              <div className="flex items-baseline gap-1 tabular-nums">
                 <span className="text-4xl sm:text-5xl font-bold text-[#172A46] dark:text-[#FFF8EA] tracking-tight">
-                  {Math.round(activeSession.batteryPct)}
+                  {typeof activeSession.batteryPct === 'number' ? Math.round(activeSession.batteryPct) : '—'}
                 </span>
                 <span className="text-sm font-bold text-[#556880] dark:text-[#8CA2BF]">%</span>
               </div>
@@ -115,9 +144,9 @@ export default function UserDashboard() {
 
             <div>
               <span className="text-[10px] text-[#556880] dark:text-[#8CA2BF] uppercase font-bold block mb-1">Time Remaining</span>
-              <div className="flex items-baseline gap-1">
+              <div className="flex items-baseline gap-1 tabular-nums">
                 <span className="text-3xl sm:text-4xl font-bold text-[#172A46] dark:text-[#FFF8EA] tracking-tight">
-                  {activeSession.estimatedMinutesRemaining}
+                  {typeof activeSession.estimatedMinutesRemaining === 'number' ? activeSession.estimatedMinutesRemaining : '—'}
                 </span>
                 <span className="text-xs font-bold text-[#556880] dark:text-[#8CA2BF]">min</span>
               </div>
@@ -125,9 +154,9 @@ export default function UserDashboard() {
 
             <div>
               <span className="text-[10px] text-[#556880] dark:text-[#8CA2BF] uppercase font-bold block mb-1">Charging Power</span>
-              <div className="flex items-baseline gap-1">
+              <div className="flex items-baseline gap-1 tabular-nums">
                 <span className="text-3xl sm:text-4xl font-bold text-emerald-700 dark:text-emerald-400 tracking-tight">
-                  {activeSession.currentPowerKw}
+                  {typeof activeSession.currentPowerKw === 'number' ? activeSession.currentPowerKw : '—'}
                 </span>
                 <span className="text-xs font-bold text-[#556880] dark:text-[#8CA2BF]">kW</span>
               </div>
@@ -135,9 +164,9 @@ export default function UserDashboard() {
 
             <div>
               <span className="text-[10px] text-[#556880] dark:text-[#8CA2BF] uppercase font-bold block mb-1">Energy Delivered</span>
-              <div className="flex items-baseline gap-1">
+              <div className="flex items-baseline gap-1 tabular-nums">
                 <span className="text-3xl sm:text-4xl font-bold text-[#172A46] dark:text-[#FFF8EA] tracking-tight">
-                  {activeSession.energyDeliveredKwh}
+                  {typeof activeSession.energyDeliveredKwh === 'number' ? activeSession.energyDeliveredKwh : '—'}
                 </span>
                 <span className="text-xs font-bold text-[#556880] dark:text-[#8CA2BF]">kWh</span>
               </div>
@@ -225,7 +254,9 @@ export default function UserDashboard() {
 
                     <div>
                       <span className="text-[10px] text-[#556880] dark:text-[#8CA2BF] uppercase font-bold block">Tariff</span>
-                      <span className="text-[#172A46] dark:text-[#FFF8EA] font-bold">₹ {station.pricingPerKwh.toFixed(2)}/kWh</span>
+                      <span className="text-[#172A46] dark:text-[#FFF8EA] font-bold tabular-nums">
+                        {typeof station.pricingPerKwh === 'number' ? `₹ ${station.pricingPerKwh.toFixed(2)}/kWh` : 'Unavailable'}
+                      </span>
                     </div>
                   </div>
                 </div>

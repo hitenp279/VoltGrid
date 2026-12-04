@@ -1,51 +1,24 @@
 import React from 'react';
 import { useGridApp } from '../../context/GridAppContext';
 import { BellRing, ArrowRight, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { getPrioritizedOverviewAlerts } from '../../utils/gridHelpers';
 
 export default function CompactAlertsPreview() {
   const { events, isCritical, setAdminNavTab } = useGridApp();
 
-  // Intelligent filter for Overview preview:
-  // 1. Filter out repetitive routine success spam ("Active charging completed...", etc.)
-  // 2. Prioritize Warnings, Critical, Load Shedding, Faults, and AI Decision changes
-  const meaningfulEvents = React.useMemo(() => {
-    const isTrivialSuccess = (msg) => {
-      const lower = msg.toLowerCase();
-      return lower.includes('active charging completed') || lower.includes('charging session finalized');
-    };
-
-    const isHighPriority = (evt) => {
-      if (evt.type === 'WARNING' || evt.type === 'CRITICAL') return true;
-      const lower = (evt.message || '').toLowerCase();
-      return (
-        lower.includes('overload') ||
-        lower.includes('throttle') ||
-        lower.includes('shed') ||
-        lower.includes('fault') ||
-        lower.includes('offline') ||
-        lower.includes('temperature') ||
-        lower.includes('curtail')
-      );
-    };
-
-    // Filter out trivial repeated completions
-    const relevant = events.filter(evt => !isTrivialSuccess(evt.message));
-
-    // Sort so high priority / critical events come first, then most recent
-    const sorted = [...relevant].sort((a, b) => {
-      const aPrio = isHighPriority(a) ? 1 : 0;
-      const bPrio = isHighPriority(b) ? 1 : 0;
-      return bPrio - aPrio;
-    });
-
-    return sorted.slice(0, 3);
-  }, [events]);
+  // Prioritize critical/warning/grid-stress alerts sorted by actual timestamp
+  // without discarding any underlying events from the system log.
+  const prioritizedEvents = React.useMemo(
+    () => getPrioritizedOverviewAlerts(events, 3),
+    [events]
+  );
 
   const getEventBadge = (type) => {
-    switch (type) {
-      case 'WARNING':
+    switch ((type || '').toUpperCase()) {
       case 'CRITICAL':
-        return 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800';
+        return 'bg-rose-600 text-white border-rose-700';
+      case 'WARNING':
+        return 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
       case 'SUCCESS':
         return 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
       case 'INFO':
@@ -55,10 +28,11 @@ export default function CompactAlertsPreview() {
   };
 
   const getEventIcon = (type) => {
-    switch (type) {
-      case 'WARNING':
+    switch ((type || '').toUpperCase()) {
       case 'CRITICAL':
         return <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />;
+      case 'WARNING':
+        return <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />;
       case 'SUCCESS':
         return <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />;
       default:
@@ -85,7 +59,7 @@ export default function CompactAlertsPreview() {
               )}
             </div>
             <p className="text-[11px] text-[#556880] dark:text-[#8CA2BF] font-mono">
-              High-priority SCADA alarms & telemetry flags
+              High-priority SCADA alarms · Showing {prioritizedEvents.length} of {events.length} events
             </p>
           </div>
         </div>
@@ -101,12 +75,12 @@ export default function CompactAlertsPreview() {
 
       {/* Divided Meaningful Events Stream */}
       <div className="divide-y divide-[#D8C7AF]/50 dark:divide-[#1E3352]/50">
-        {meaningfulEvents.length === 0 ? (
+        {prioritizedEvents.length === 0 ? (
           <p className="text-xs text-[#556880] dark:text-[#8CA2BF] font-mono py-4 text-center">
             Feeder telemetry normal. Zero active alarms.
           </p>
         ) : (
-          meaningfulEvents.map(evt => (
+          prioritizedEvents.map(evt => (
             <div
               key={evt.id}
               className="py-3 first:pt-1 last:pb-1 flex items-start gap-3 text-xs font-mono"
@@ -123,11 +97,11 @@ export default function CompactAlertsPreview() {
                     </span>
                   </div>
                   <span className="text-[10px] text-[#556880] dark:text-[#8CA2BF] tabular-nums">
-                    {evt.timestamp}
+                    {evt.timestamp || 'Timestamp unavailable'}
                   </span>
                 </div>
                 <p className="text-[#172A46] dark:text-[#FFF8EA] text-xs font-sans truncate leading-relaxed font-medium">
-                  {evt.message}
+                  {evt.message || 'No event description provided.'}
                 </p>
               </div>
             </div>

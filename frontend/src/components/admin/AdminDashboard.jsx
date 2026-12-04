@@ -1,12 +1,10 @@
 import React from 'react';
 import { useGridApp } from '../../context/GridAppContext';
 import {
-  Zap,
-  AlertTriangle,
-  ShieldCheck,
-  Radio
+  AlertTriangle
 } from 'lucide-react';
 import GridHealthOverview from './GridHealthOverview';
+import PerSubstationFeedersGrid from './PerSubstationFeedersGrid';
 import ChargingInfrastructure from './ChargingInfrastructure';
 import CompactInfrastructureOverview from './CompactInfrastructureOverview';
 import CompactGridAndTransformer from './CompactGridAndTransformer';
@@ -18,6 +16,12 @@ import TransformerStatusCard from './TransformerStatusCard';
 import AIControlPanel from './AIControlPanel';
 import EVChargingQueueTable from './EVChargingQueueTable';
 import AlertsLogPanel from './AlertsLogPanel';
+import MLForecastPanel from './MLForecastPanel';
+import {
+  resolveElectricalConfig,
+  getFeederLoadState,
+  getThresholdBadgeClasses
+} from '../../utils/gridHelpers';
 
 export default function AdminDashboard() {
   const {
@@ -33,6 +37,14 @@ export default function AdminDashboard() {
 
   const role = auth.role || 'guest';
   const isAdmin = auth.isAuthenticated && role === 'admin';
+  const electricalCfg = resolveElectricalConfig(telemetry);
+  const feederLimitA = electricalCfg.feederLimitA;
+  const feeder = getFeederLoadState(telemetry.current, feederLimitA, electricalCfg);
+  const heroScheme = !telemetry.backendConnected
+    ? 'neutral'
+    : feeder.isOverload || isCritical
+      ? 'rose'
+      : feeder.colorScheme;
 
   if (!isAdmin) {
     return (
@@ -65,57 +77,76 @@ export default function AdminDashboard() {
           <div className="space-y-2">
             <div className="flex items-center gap-2.5 font-mono text-[11px] sm:text-xs uppercase tracking-widest text-[#556880] dark:text-[#8CA2BF] font-semibold">
               <span className="flex items-center gap-1.5">
-                <span className={`w-2 h-2 rounded-full ${isCritical ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'}`} />
+                <span className={`w-2 h-2 rounded-full ${
+                  !telemetry.backendConnected ? 'bg-amber-500 animate-pulse' : isCritical ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'
+                }`} />
                 <span>VOLTGRID SCADA</span>
               </span>
               <span className="text-[#D8C7AF] dark:text-[#1E3352]">·</span>
-              <span className="text-[#172A46] dark:text-[#E8DCC8] font-bold">SCADA NODE #05</span>
+              <span className="text-[#172A46] dark:text-[#E8DCC8] font-bold">
+                {telemetry.substationId || 'ALL SUBSTATIONS'}
+              </span>
             </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#172A46] dark:text-[#FFF8EA] tracking-tight">
-              Smart Grid AI Control Room
+            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-[#172A46] dark:text-[#FFF8EA] tracking-tight">
+              Smart Grid SCADA Control Room
             </h1>
           </div>
 
           {/* Hero Right: System State & Live Electrical Values */}
           <div className="flex flex-wrap lg:flex-col items-start lg:items-end gap-2.5 font-mono">
-            <div className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-2 border shadow-xs ${
-              isCritical
-                ? 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
-                : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-            }`}>
-              <span className={`w-2 h-2 rounded-full ${isCritical ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'}`} />
-              <span>{isCritical ? 'ALERT: LOAD SHEDDING ACTIVE' : 'GRID NOMINAL: 230V / 50Hz'}</span>
+            <div className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-2 border shadow-xs ${getThresholdBadgeClasses(heroScheme)}`}>
+              <span className={`w-2 h-2 rounded-full ${
+                heroScheme === 'rose' ? 'bg-rose-500 animate-pulse' : heroScheme === 'amber' ? 'bg-amber-500' : 'bg-emerald-500'
+              }`} />
+              <span>
+                {!telemetry.backendConnected
+                  ? 'BACKEND TELEMETRY OFFLINE'
+                  : feeder.isOverload
+                    ? `OVERLOAD: ${feeder.currentA} A (> ${feederLimitA} A LIMIT)`
+                    : isCritical
+                      ? 'GRID STRESS / PROTECTION ACTIVE'
+                      : feeder.status === 'WARNING' || feeder.status === 'CRITICAL'
+                        ? `FEEDER ${feeder.statusLabel}: ${feeder.utilizationPct}% OF ${feederLimitA} A`
+                        : 'GRID NOMINAL: 230V LN / 50Hz'}
+              </span>
             </div>
             <div className="text-xs sm:text-sm font-bold text-[#172A46] dark:text-[#FFF8EA] flex items-center gap-2 pt-0.5">
-              <span className="tabular-nums">{telemetry.voltage} V</span>
+              <span className="tabular-nums">{telemetry.voltage !== null && telemetry.voltage !== undefined ? `${telemetry.voltage} V` : 'Unavailable'}</span>
               <span className="text-[#556880] dark:text-[#8CA2BF]">·</span>
-              <span className="tabular-nums">{telemetry.current} A</span>
+              <span className="tabular-nums">{feeder.isValid ? `${feeder.currentA} A` : 'Unavailable'}</span>
               <span className="text-[#556880] dark:text-[#8CA2BF]">·</span>
-              <span className="tabular-nums">{telemetry.frequency || 50.0} Hz</span>
+              <span className="tabular-nums">{typeof telemetry.frequency === 'number' ? `${telemetry.frequency} Hz` : '— Hz'}</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Critical Overload Warning Banner (Authoritative utility alert) */}
-      {isCritical && (
-        <div className="p-5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-950 dark:text-white font-sans flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm transition-colors">
+      {/* Critical Overload / Stress Protection Banner */}
+      {telemetry.backendConnected && (isCritical || feeder.isOverload) && (
+        <div
+          data-testid="admin-overload-banner"
+          className="p-4 sm:p-5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-950 dark:text-white font-sans flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm transition-colors"
+        >
           <div className="flex items-start gap-3.5">
             <div className="p-2.5 rounded-xl bg-rose-100 dark:bg-rose-900/50 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 shrink-0 mt-0.5">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div>
               <p className="text-sm font-bold tracking-wide text-rose-900 dark:text-rose-100 uppercase font-mono">
-                Automated Load Shedding Activated: THROTTLE_POWER
+                {feeder.isOverload
+                  ? `Feeder Overload Alert (${telemetry.substationId || 'Primary'}): ${feeder.currentA} A Exceeds ${feederLimitA} A Limit`
+                  : `Backend Grid Protection Active (${telemetry.substationId || 'Substation'}): ${telemetry.action}`}
               </p>
               <p className="text-xs text-rose-800 dark:text-rose-200 mt-1 leading-relaxed max-w-3xl font-medium">
-                SCADA telemetry detected impending transformer overload ({telemetry.current}A, {telemetry.transformerUtilization}% capacity). Dispatched throttle command to edge microcontrollers. Non-urgent flexible EV chargers throttled from 3.6 kW to 0.5 kW.
+                {feeder.isValid
+                  ? `Simulated substation load is ${feeder.currentA} A (${feeder.utilizationPct}% of ${feederLimitA} A limit). Backend Grid Load Management Engine manages priority allocations across ${(telemetry.throttledSessions || []).length} curtailed/paused session(s).`
+                  : 'Simulated grid protection action active across backend substations.'}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 font-mono shrink-0">
             <span className="bg-[#FFF9EE] dark:bg-[#0B1422] px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-bold shadow-xs">
-              CMD: THROTTLE
+              {`CMD: ${telemetry.action}`}
             </span>
           </div>
         </div>
@@ -126,6 +157,9 @@ export default function AdminDashboard() {
         <div className="space-y-6 pt-1">
           {/* 1. MAJOR CARD 1: PRIMARY GRID STATUS (Large Horizontal Instrument Panel) */}
           <GridHealthOverview />
+
+          {/* 1B. PER-SUBSTATION SIMULATED FEEDER TELEMETRY */}
+          <PerSubstationFeedersGrid />
 
           {/* 2. OPERATIONAL WORKSPACE: Major Cards 2 & 3 (Infrastructure & Feeder/Transformer) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -153,7 +187,10 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          {/* 4. MAJOR CARD 6: RECENT OPERATIONAL ALERTS / EVENT STREAM */}
+          {/* 4. STAGE 4 ADVISORY ML FEEDER FORECAST */}
+          <MLForecastPanel />
+
+          {/* 5. MAJOR CARD 6: RECENT OPERATIONAL ALERTS / EVENT STREAM */}
           <CompactAlertsPreview />
         </div>
       )}
@@ -161,18 +198,20 @@ export default function AdminDashboard() {
       {adminNavTab === 'telemetry' && (
         <div className="space-y-6">
           <GridHealthOverview />
+          <PerSubstationFeedersGrid />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <GridChartsEnhanced
               data={loadHistory}
               title="Transformer Current Load Stream"
-              description="Live SCADA 3-second polling against 28A overload envelope"
+              description={`Live SCADA 3-second polling against ${feederLimitA}A simulation envelope`}
               unit="A"
-              strokeColor={isCritical ? "#e11d48" : (theme === 'dark' ? '#38bdf8' : '#172A46')}
+              sourceLabel={telemetry.backendConnected ? 'Backend Telemetry Simulator' : 'Local Fallback Simulator'}
+              strokeColor={isCritical || feeder.isOverload ? "#e11d48" : (theme === 'dark' ? '#38bdf8' : '#172A46')}
               fillGradientId="loadGrad2"
-              warningThreshold={20}
-              criticalThreshold={28}
+              warningThreshold={electricalCfg.warningCurrentA}
+              criticalThreshold={electricalCfg.criticalCurrentA}
               minDomain={0}
-              maxDomain={40}
+              maxDomain={Math.ceil(feederLimitA * 1.125)}
             />
 
             <GridChartsEnhanced
@@ -180,6 +219,7 @@ export default function AdminDashboard() {
               title="Feeder Voltage Stability Stream"
               description="Voltage sag & swell monitoring (Target: 230V RMS nominal)"
               unit="V"
+              sourceLabel={telemetry.backendConnected ? 'Backend Telemetry Simulator' : 'Local Fallback Simulator'}
               strokeColor="#d97706"
               fillGradientId="voltGrad2"
               warningThreshold={220}
@@ -189,6 +229,7 @@ export default function AdminDashboard() {
             />
           </div>
           <TransformerStatusCard />
+          <MLForecastPanel />
         </div>
       )}
 

@@ -1,8 +1,60 @@
+# Dependencies
 node_modules/
+
+# Build outputs
 dist/
+dist-ssr/
+
+# Environment & local secrets
 .env
 .env.*
 !.env.example
+*.local
+
+# Firebase & private keys / service accounts
 .firebase/
-.DS_Store
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Local databases & dumps
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+
+# Playwright & test artifacts
+.playwright-cli/
+test-results/
+playwright-report/
+
+# Logs
+logs/
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# IDE & OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Archives
+*.zip
+*.tar.gz

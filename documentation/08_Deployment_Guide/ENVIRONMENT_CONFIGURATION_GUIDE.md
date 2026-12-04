@@ -1,0 +1,6 @@
+# Environment Configuration Guide
+
+- **Never commit `.env` files or service-account private keys.**
+- **Development (`NODE_ENV=development`):** Backend defaults allow localhost CORS and read `backend/.env`; frontend uses `http://127.0.0.1:8000/api` when `VITE_API_URL` is omitted in dev.
+- **Testing:** Backend integration tests read `FIREBASE_WEB_API_KEY` or `frontend/.env`'s `VITE_FIREBASE_API_KEY` to mint temporary isolated Firebase Auth test users deleted on cleanup.
+- **Production (`NODE_ENV=production`):** Startup validator (`validateProductionConfig`) fails fast unless `DATABASE_URL` (or `PGHOST` + `PGPASSWORD`), `FIREBASE_PROJECT_ID`, and non-wildcard `CORS_ORIGIN` are set. Supply `FIREBASE_SERVICE_ACCOUNT_JSON`, `GOOGLE_APPLICATION_CREDENTIALS`, or `FIREBASE_CLIENT_EMAIL`/`FIREBASE_PRIVATE_KEY` alongside `FIREBASE_CHECK_REVOKED=true` in production to enable token revocation checks. Frontend production builds use relative `/api` when `VITE_API_URL=/api` behind `frontend/nginx.conf`, or require an explicit full backend `https://.../api` `VITE_API_URL` (with matching backend `CORS_ORIGIN`) for split-origin hosting on `frontend/vercel.json` or `render.yaml`, plus `VITE_FIREBASE_*`.

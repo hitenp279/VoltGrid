@@ -1,37 +1,20 @@
 import React from 'react';
 import { useGridApp } from '../../context/GridAppContext';
 import { Layers, ArrowRight } from 'lucide-react';
+import {
+  indexSubstationFeeders,
+  getStationLoadKw,
+  getStationStatus,
+  summarizeInfrastructure
+} from '../../utils/gridHelpers';
+import ScadaSummaryStrip from './ScadaSummaryStrip';
 
 export default function CompactInfrastructureOverview() {
-  const { stations, isCritical, setAdminNavTab, activeSession } = useGridApp();
+  const { stations, telemetry, isCritical, setAdminNavTab, activeSession } = useGridApp();
 
-  // Helper: calculate active power load for a station
-  const getStationLoadKw = (station) => {
-    if (!station?.slots) return 0;
-    return station.slots.reduce((total, slot) => {
-      if (activeSession?.isActive && activeSession.stationId === station.id && activeSession.slotId === slot.id) {
-        return total + (activeSession.currentPowerKw || 0);
-      }
-      if (slot.status !== 'OCCUPIED' && slot.status !== 'CHARGING') return total;
-      if (isCritical && slot.priority === 'FLEXIBLE') {
-        return total + 0.5;
-      }
-      const num = parseFloat((slot.allocatedPower || '0').replace(/[^0-9.]/g, '')) || 0;
-      return total + num;
-    }, 0);
-  };
-
-  const totalStations = stations.length;
-  const allSlots = stations.flatMap(st => st.slots || []);
-  const totalPorts = allSlots.length;
-  const activePorts = allSlots.filter(sl => sl.status === 'OCCUPIED' || sl.status === 'CHARGING').length;
-  const availablePorts = allSlots.filter(sl => sl.status === 'AVAILABLE').length;
-  const maintenancePorts = allSlots.filter(sl => sl.status === 'MAINTENANCE').length;
-  const throttledPorts = isCritical
-    ? allSlots.filter(sl => sl.priority === 'FLEXIBLE' && (sl.status === 'OCCUPIED' || sl.status === 'CHARGING')).length
-    : 0;
-
-  const totalInfrastructureLoadKw = stations.reduce((acc, st) => acc + getStationLoadKw(st), 0);
+  const { substationMap, allocationMap } = indexSubstationFeeders(telemetry);
+  const summary = summarizeInfrastructure(stations, isCritical, activeSession, telemetry);
+  const { totalStations, totalPorts, managedDeliveredKw } = summary;
 
   return (
     <div className="bg-[#FFF9EE] dark:bg-[#121F33] border border-[#D8C7AF] dark:border-[#1E3352] rounded-2xl shadow-xs p-6 space-y-4 font-sans transition-colors h-full flex flex-col justify-between">
@@ -47,7 +30,7 @@ export default function CompactInfrastructureOverview() {
               Charging Infrastructure Overview
             </h3>
             <p className="text-[11px] text-[#556880] dark:text-[#8CA2BF] font-mono">
-              4 Substation Hubs · {totalPorts} Fleet Charging Bays
+              {totalStations} Substation Hubs · {totalPorts} Fleet Charging Bays
             </p>
           </div>
         </div>
@@ -62,51 +45,17 @@ export default function CompactInfrastructureOverview() {
       </div>
 
       {/* Restrained SCADA Summary Strip */}
-      <div
-        data-testid="scada-summary-strip"
-        className="py-2.5 px-3 bg-[#F1E9DA]/50 dark:bg-[#0B1422]/60 border-y border-[#D8C7AF]/60 dark:border-[#1E3352]/60 rounded-lg flex flex-wrap items-center justify-between gap-2.5 text-xs font-mono"
-      >
-        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[#556880] dark:text-[#8CA2BF] uppercase text-[10px] font-bold">Stations:</span>
-            <span className="text-[#172A46] dark:text-[#FFF8EA] font-bold">{totalStations}</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 border-l border-[#D8C7AF]/70 dark:border-[#1E3352]/70 pl-3 sm:pl-4">
-            <span className="text-[#556880] dark:text-[#8CA2BF] uppercase text-[10px] font-bold">Total Ports:</span>
-            <span className="text-[#172A46] dark:text-[#FFF8EA] font-bold">{totalPorts}</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 border-l border-[#D8C7AF]/70 dark:border-[#1E3352]/70 pl-3 sm:pl-4">
-            <span className="w-2 h-2 rounded-full bg-[#172A46] dark:bg-cyan-400"></span>
-            <span className="text-[#172A46] dark:text-cyan-300 font-bold">{activePorts} Active</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 border-l border-[#D8C7AF]/70 dark:border-[#1E3352]/70 pl-3 sm:pl-4">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>
-            <span className="text-emerald-700 dark:text-emerald-400 font-bold">{availablePorts} Available</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 border-l border-[#D8C7AF]/70 dark:border-[#1E3352]/70 pl-3 sm:pl-4">
-            <span className={`w-2 h-2 rounded-full ${throttledPorts > 0 ? 'bg-rose-500 animate-pulse' : 'bg-[#556880] dark:bg-slate-600'}`}></span>
-            <span className={throttledPorts > 0 ? 'text-rose-700 dark:text-rose-300 font-bold' : 'text-[#556880] dark:text-[#8CA2BF]'}>
-              {throttledPorts} Throttled
+      <ScadaSummaryStrip
+        summary={summary}
+        rightContent={
+          <div className="text-[11px] font-mono">
+            <span className="text-[#556880] dark:text-[#8CA2BF]">Managed: </span>
+            <span className="text-[#172A46] dark:text-[#FFF8EA] font-bold tabular-nums">
+              {typeof managedDeliveredKw === 'number' ? `${managedDeliveredKw.toFixed(1)} kW` : 'Unavailable'}
             </span>
           </div>
-
-          {maintenancePorts > 0 && (
-            <div className="flex items-center gap-1.5 border-l border-[#D8C7AF]/70 dark:border-[#1E3352]/70 pl-3 sm:pl-4">
-              <span className="w-2 h-2 rounded-full bg-[#556880]"></span>
-              <span className="text-[#556880] dark:text-[#8CA2BF]">{maintenancePorts} Offline</span>
-            </div>
-          )}
-        </div>
-
-        <div className="text-[11px] font-mono">
-          <span className="text-[#556880] dark:text-[#8CA2BF]">Load: </span>
-          <span className="text-[#172A46] dark:text-[#FFF8EA] font-bold tabular-nums">{totalInfrastructureLoadKw.toFixed(1)} kW</span>
-        </div>
-      </div>
+        }
+      />
 
       {/* Clean Operational Hub Fleet Table (High-density asset register) */}
       <div className="overflow-x-auto flex-1 flex flex-col justify-center">
@@ -123,11 +72,16 @@ export default function CompactInfrastructureOverview() {
           </thead>
           <tbody className="divide-y divide-[#D8C7AF]/40 dark:divide-[#1E3352]/40">
             {stations.map(station => {
-              const loadKw = getStationLoadKw(station);
-              const occupied = station.slots?.filter(s => s.status === 'OCCUPIED' || s.status === 'CHARGING').length || station.occupiedSlots;
-              const hasThrottled = isCritical && station.slots?.some(s => s.priority === 'FLEXIBLE' && (s.status === 'OCCUPIED' || s.status === 'CHARGING'));
-              const hubName = `${station.name.split(' ')[0]} Hub`;
-              const utilPct = Math.round((occupied / station.totalSlots) * 100);
+              const subSummary = substationMap.get(station.substationId) || substationMap.get(`station:${station.id}`) || null;
+              const loadKw = subSummary
+                ? subSummary.aggregateDeliveredKw
+                : getStationLoadKw(station, isCritical, activeSession, allocationMap);
+              const occupied = station.slots?.filter(s => s.status === 'OCCUPIED' || s.status === 'CHARGING').length ?? station.occupiedSlots ?? 0;
+              const stationStatus = getStationStatus(station, isCritical, subSummary, allocationMap);
+              const totalSlotCount = station.totalSlots || station.slots?.length || 1;
+              const utilPct = subSummary
+                ? Math.round(subSummary.utilizationPct)
+                : Math.round((occupied / totalSlotCount) * 100);
 
               return (
                 <tr
@@ -136,28 +90,33 @@ export default function CompactInfrastructureOverview() {
                   className="hover:bg-[#F1E9DA]/40 dark:hover:bg-[#162740]/50 transition-colors cursor-pointer group"
                 >
                   <td className="py-2.5 px-2 font-bold text-[#172A46] dark:text-[#FFF8EA]">
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#172A46] dark:bg-cyan-400" />
-                      <span className="group-hover:text-[#233A5E] dark:group-hover:text-[#E8DCC8] transition-colors truncate">
-                        {hubName}
-                      </span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#172A46] dark:bg-cyan-400 shrink-0" />
+                      <div className="min-w-0">
+                        <span className="group-hover:text-[#233A5E] dark:group-hover:text-[#E8DCC8] transition-colors truncate block max-w-[155px]">
+                          {station.name}
+                        </span>
+                        <span className="text-[10px] font-normal text-[#556880] dark:text-[#8CA2BF] truncate block max-w-[155px]">
+                          {station.area || station.city}
+                        </span>
+                      </div>
                     </div>
                   </td>
 
                   <td className="py-2.5 px-2">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border inline-flex items-center gap-1 ${
-                      hasThrottled
-                        ? 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
-                        : utilPct >= 75
-                          ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-                          : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                    }`}>
-                      <span className={`w-1 h-1 rounded-full ${hasThrottled ? 'bg-rose-500 animate-pulse' : utilPct >= 75 ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-                      {hasThrottled ? 'THROTTLED' : utilPct >= 75 ? 'HIGH LOAD' : 'ONLINE'}
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border inline-flex items-center gap-1 ${stationStatus.classes}`}>
+                      <span className={`w-1 h-1 rounded-full ${
+                        stationStatus.label === 'THROTTLED'
+                          ? 'bg-rose-500 animate-pulse'
+                          : stationStatus.label === 'HIGH LOAD'
+                            ? 'bg-amber-500'
+                            : 'bg-emerald-500'
+                      }`} />
+                      {stationStatus.label}
                     </span>
                   </td>
 
-                  <td className="py-2.5 px-2 text-[#172A46] dark:text-[#FFF8EA]">
+                  <td className="py-2.5 px-2 text-[#172A46] dark:text-[#FFF8EA] tabular-nums">
                     <span>{occupied}/{station.totalSlots} bays</span>
                   </td>
 

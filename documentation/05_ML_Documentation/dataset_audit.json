@@ -1,0 +1,94 @@
+{
+  "auditedAt": "2026-12-03T11:00:16.823105+00:00",
+  "dataClassification": "SIMULATED_TELEMETRY_NOT_PHYSICAL_HARDWARE",
+  "tableCounts": {
+    "users": 1,
+    "stations": 4,
+    "station_slots": 30,
+    "ev_queue": 4,
+    "charging_sessions": 19,
+    "telemetry": 3728,
+    "events": 26,
+    "activities": 0
+  },
+  "telemetryRegimes": [
+    {
+      "feeder_limit_a": 28.0,
+      "row_count": 1605,
+      "min_ts": "2026-12-02T21:31:48.310159+05:30",
+      "max_ts": "2026-12-03T14:44:42.335353+05:30",
+      "distinct_ts": 1605,
+      "distinct_currents": 10,
+      "min_current_a": 0.0,
+      "max_current_a": 33.9,
+      "avg_current_a": 4.206,
+      "std_current_a": 9.616,
+      "zero_current_rows": 1333,
+      "nonzero_current_rows": 272,
+      "min_voltage_v": 221.4,
+      "max_voltage_v": 230.8,
+      "min_temp_c": 32.0,
+      "max_temp_c": 58.3,
+      "null_core_fields": 64
+    },
+    {
+      "feeder_limit_a": 400.0,
+      "row_count": 2123,
+      "min_ts": "2026-12-03T14:46:05.676581+05:30",
+      "max_ts": "2026-12-03T16:30:15.472850+05:30",
+      "distinct_ts": 2123,
+      "distinct_currents": 10,
+      "min_current_a": 0.0,
+      "max_current_a": 400.0,
+      "avg_current_a": 15.102,
+      "std_current_a": 66.686,
+      "zero_current_rows": 2001,
+      "nonzero_current_rows": 122,
+      "min_voltage_v": 221.9,
+      "max_voltage_v": 230.0,
+      "min_temp_c": 30.0,
+      "max_temp_c": 76.0,
+      "null_core_fields": 0
+    }
+  ],
+  "intervalStats": {
+    "total_transitions": 3727,
+    "min_dt_sec": 0.004,
+    "median_dt_sec": 3.008,
+    "max_dt_sec": 38148.137,
+    "duplicate_timestamp_transitions": 0,
+    "gaps_over_30s": 9,
+    "gaps_over_5m": 3
+  },
+  "chargingSessionsSummary": [
+    {
+      "status": "CHARGING",
+      "count": 16,
+      "demoSeededCount": 16
+    },
+    {
+      "status": "COMPLETED",
+      "count": 1,
+      "demoSeededCount": 0
+    },
+    {
+      "status": "STOPPED",
+      "count": 2,
+      "demoSeededCount": 0
+    }
+  ],
+  "regime400aMinuteCoverage": {
+    "distinctMinutes": 105,
+    "activeNonZeroMinutes": 10,
+    "idleZeroCurrentFraction": 0.9425
+  },
+  "suitabilityAssessment": {
+    "sufficientRawHistoryForStandaloneMultiDayTraining": false,
+    "reasons": [
+      "Legacy 28A regime (1605 rows) uses incompatible feeder scale (28A) and has null core fields.",
+      "400A regime spans only ~105 distinct minutes with 94.2% constant idle (0 A) observations and only 10 distinct current values.",
+      "Short disconnected test bursts lack continuous multi-day diurnal EV hub patterns needed to train 5-minute and 15-minute ahead forecasts without memorizing constants."
+    ],
+    "mitigationStrategy": "Generate a reproducible 14-day (20,160 1-minute steps) synthetic training dataset governed by VoltGrid's exact 400A balanced three-phase electrical equations (DC_WATTS_PER_AMP=642.39, 30-75C thermal lag, 220A disturbance profiles), labelled explicitly as SIMULATED_SYNTHETIC, plus evaluate on PG 400A stream as an out-of-distribution sanity check."
+  }
+}

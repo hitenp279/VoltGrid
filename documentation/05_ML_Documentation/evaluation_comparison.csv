@@ -1,0 +1,11 @@
+horizon_min,model,val_mae,val_rmse,val_r2,test_mae,test_rmse,test_r2
+5,Persistence Baseline,28.663,49.393,0.8697,30.649,54.939,0.8503
+5,Moving Avg (15m) Baseline,46.788,69.059,0.7452,52.38,76.929,0.7065
+5,Ridge Regression,32.932,48.08,0.8765,34.532,53.054,0.8604
+5,Random Forest,36.274,50.401,0.8643,35.227,53.395,0.8586
+5,HistGradientBoosting,35.146,49.181,0.8708,36.126,53.116,0.8601
+15,Persistence Baseline,58.388,86.818,0.5989,66.638,97.091,0.5307
+15,Moving Avg (15m) Baseline,69.115,97.397,0.4952,77.653,107.104,0.4289
+15,Ridge Regression,62.537,79.734,0.6617,68.611,88.663,0.6086
+15,Random Forest,60.952,78.127,0.6752,64.371,85.473,0.6363
+15,HistGradientBoosting,62.004,79.351,0.6649,67.651,90.088,0.596

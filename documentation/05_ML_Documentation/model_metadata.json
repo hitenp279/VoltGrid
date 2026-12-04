@@ -1,0 +1,123 @@
+{
+  "modelVersion": "voltgrid-feeder-400a-v1.0.0",
+  "trainedAt": "2026-12-03T11:01:56.566009+00:00",
+  "randomSeed": 42,
+  "datasetSource": "SIMULATED_SYNTHETIC",
+  "datasetDescription": "14-day 1-minute resolution synthetic EV hub load & 400A feeder trace generated from VoltGrid Stage 2C.3 balanced 3-phase equations (not physical hardware telemetry).",
+  "electricalEnvelope": {
+    "feederLimitA": 400.0,
+    "warningCurrentA": 320.0,
+    "criticalCurrentA": 380.0,
+    "dcWattsPerAmp": 642.39,
+    "stressDisturbanceA": 220.0
+  },
+  "features": [
+    "feeder_current_a",
+    "voltage_v",
+    "temperature_c",
+    "utilization_pct",
+    "is_stress_simulated",
+    "hour_sin",
+    "hour_cos",
+    "dow_sin",
+    "dow_cos",
+    "is_weekend",
+    "lag_1m",
+    "lag_5m",
+    "lag_15m",
+    "lag_30m",
+    "rolling_mean_5m",
+    "rolling_mean_15m",
+    "rolling_mean_60m",
+    "rolling_std_15m",
+    "delta_5m",
+    "delta_15m"
+  ],
+  "splits": {
+    "totalUsableRows": 20115,
+    "trainRows": 14080,
+    "validationRows": 3017,
+    "testRows": 3018,
+    "trainRange": [
+      "2026-11-19T00:30:00+00:00",
+      "2026-11-28T19:09:00+00:00"
+    ],
+    "validationRange": [
+      "2026-11-28T19:10:00+00:00",
+      "2026-11-30T21:26:00+00:00"
+    ],
+    "testRange": [
+      "2026-11-30T21:27:00+00:00",
+      "2026-12-02T23:44:00+00:00"
+    ]
+  },
+  "horizons": {
+    "h5": {
+      "horizonMinutes": 5,
+      "selectedModel": "Ridge Regression",
+      "validationMetrics": {
+        "mae": 32.932,
+        "rmse": 48.08,
+        "r2": 0.8765
+      },
+      "testMetrics": {
+        "mae": 34.532,
+        "rmse": 53.054,
+        "r2": 0.8604
+      },
+      "persistenceTestBaseline": {
+        "mae": 30.649,
+        "rmse": 54.939,
+        "r2": 0.8503
+      },
+      "rmseImprovementVsPersistencePct": 3.43,
+      "validationResidualInterval": {
+        "q10": -57.48,
+        "q90": 66.03,
+        "std": 48.07,
+        "coverageDescription": "Empirical 80% prediction interval calibrated from held-out validation residuals"
+      }
+    },
+    "h15": {
+      "horizonMinutes": 15,
+      "selectedModel": "Random Forest",
+      "validationMetrics": {
+        "mae": 60.952,
+        "rmse": 78.127,
+        "r2": 0.6752
+      },
+      "testMetrics": {
+        "mae": 64.371,
+        "rmse": 85.473,
+        "r2": 0.6363
+      },
+      "persistenceTestBaseline": {
+        "mae": 66.638,
+        "rmse": 97.091,
+        "r2": 0.5307
+      },
+      "rmseImprovementVsPersistencePct": 11.97,
+      "validationResidualInterval": {
+        "q10": -102.82,
+        "q90": 92.59,
+        "std": 78.1,
+        "coverageDescription": "Empirical 80% prediction interval calibrated from held-out validation residuals"
+      }
+    }
+  },
+  "pg400aSanityCheck": {
+    "evaluated": true,
+    "sampleMinutes": 61,
+    "note": "Evaluated on real PG 400A test/idle minute stream (heavily 0A idle dominated).",
+    "h5": {
+      "mae": 23.027,
+      "rmse": 29.002,
+      "r2": -1.0709
+    },
+    "h15": {
+      "mae": 113.252,
+      "rmse": 117.444,
+      "r2": -32.9614
+    }
+  }
+}

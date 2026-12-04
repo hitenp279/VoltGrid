@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useGridApp } from '../../context/GridAppContext';
-import { Search, ArrowRight, Zap, MapPin, CheckCircle2 } from 'lucide-react';
+import { Search, ArrowRight, MapPin } from 'lucide-react';
 import StationDetailModal from './StationDetailModal';
 
 export default function StationDiscovery({ onOpenAuth }) {
@@ -10,17 +10,25 @@ export default function StationDiscovery({ onOpenAuth }) {
   const [availabilityOnly, setAvailabilityOnly] = useState(false);
 
   const filteredStations = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return stations.filter(st => {
-      const matchesSearch =
-        st.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        st.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        st.city.toLowerCase().includes(searchQuery.toLowerCase());
+      const searchableText = [
+        st.name,
+        st.area,
+        st.location,
+        st.address,
+        st.city
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      const matchesSearch = !q || searchableText.includes(q);
 
+      const hasAcPorts = Boolean(st.slots?.some(sl => sl.connector?.toLowerCase().includes('type 2')));
       const matchesSpeed =
         speedFilter === 'ALL' ||
-        (speedFilter === 'ULTRA' && st.maxPowerKw >= 150) ||
-        (speedFilter === 'FAST' && st.maxPowerKw >= 60 && st.maxPowerKw < 150) ||
-        (speedFilter === 'AC' && st.maxPowerKw < 60);
+        (speedFilter === 'FAST' && typeof st.maxPowerKw === 'number' && st.maxPowerKw >= 60) ||
+        (speedFilter === 'AC' && hasAcPorts);
 
       const matchesAvail = !availabilityOnly || st.availableSlots > 0;
 
@@ -38,7 +46,7 @@ export default function StationDiscovery({ onOpenAuth }) {
             Charging Stations
           </h1>
           <p className="text-xs sm:text-sm text-[#556880] dark:text-[#8CA2BF] mt-1 font-medium">
-            Real-time charger availability and grid-coupled capacity across DLF CyberCity
+            Demo charging locations across Mumbai &amp; Navi Mumbai • Standardised 60 kW DC &amp; 22 kW AC bays
           </p>
         </div>
 
@@ -60,9 +68,8 @@ export default function StationDiscovery({ onOpenAuth }) {
         <div className="flex items-center gap-1.5 p-1 bg-[#E8DCC8]/60 dark:bg-[#0B1422] rounded-xl border border-[#D8C7AF] dark:border-[#1E3352]">
           {[
             { id: 'ALL', label: 'All Speeds' },
-            { id: 'ULTRA', label: '150 kW+ Ultra' },
-            { id: 'FAST', label: '60 kW Fast' },
-            { id: 'AC', label: 'Type 2 AC' },
+            { id: 'FAST', label: '60 kW DC Fast' },
+            { id: 'AC', label: '22 kW AC (Type 2)' },
           ].map(f => (
             <button
               key={f.id}
@@ -108,6 +115,18 @@ export default function StationDiscovery({ onOpenAuth }) {
                       <MapPin className="w-3 h-3 text-[#556880] dark:text-[#8CA2BF] shrink-0" />
                       <span>{station.location}, {station.city}</span>
                     </p>
+                    {station.isDemoLocation && (
+                      <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[10px] font-mono text-[#556880] dark:text-[#8CA2BF]">
+                        <span className="px-1.5 py-0.5 rounded bg-[#E8DCC8]/70 dark:bg-[#0B1422] border border-[#D8C7AF] dark:border-[#1E3352] font-bold uppercase">
+                          Demo Site
+                        </span>
+                        {station.coordinates && (
+                          <span className="tabular-nums">
+                            {station.coordinates.lat.toFixed(4)}° N, {station.coordinates.lng.toFixed(4)}° E
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <span className="text-xs font-mono font-bold text-[#172A46] dark:text-[#E8DCC8] px-2 py-0.5 rounded bg-[#E8DCC8]/70 dark:bg-[#0B1422] border border-[#D8C7AF] dark:border-[#1E3352] shrink-0">
                     {station.distanceKm} km away
@@ -130,7 +149,9 @@ export default function StationDiscovery({ onOpenAuth }) {
 
                   <div>
                     <span className="text-[10px] text-[#556880] dark:text-[#8CA2BF] uppercase font-bold block">Tariff</span>
-                    <span className="text-[#172A46] dark:text-[#FFF8EA] font-bold">₹ {station.pricingPerKwh.toFixed(2)}</span>
+                    <span className="text-[#172A46] dark:text-[#FFF8EA] font-bold tabular-nums">
+                      {typeof station.pricingPerKwh === 'number' ? `₹ ${station.pricingPerKwh.toFixed(2)}` : 'Unavailable'}
+                    </span>
                   </div>
                 </div>
               </div>

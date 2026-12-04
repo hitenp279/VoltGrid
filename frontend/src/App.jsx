@@ -8,6 +8,7 @@ import ActiveChargingCard from './components/user/ActiveChargingCard';
 import ChargingHistory from './components/user/ChargingHistory';
 import AdminDashboard from './components/admin/AdminDashboard';
 import LoginPage from './components/auth/LoginPage';
+import { API_BASE } from './services/api';
 import { Zap } from 'lucide-react';
 
 function MainApp() {
@@ -138,7 +139,7 @@ function MainApp() {
 
         <div className="max-w-7xl mx-auto pt-6 mt-6 border-t border-[#D0BEA2]/60 dark:border-[#16253C] flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] font-mono text-[#667890] dark:text-[#72859E]">
           <p className="flex items-center flex-wrap gap-2">
-            <span>SCADA Node #05 • Polling: <code className="text-[#172A46] dark:text-[#E8DCC8] font-semibold">http://127.0.0.1:8000/api/telemetry</code></span>
+            <span>SCADA Node #05 • Telemetry: <code className="text-[#172A46] dark:text-[#E8DCC8] font-semibold">{`${API_BASE}/telemetry`}</code></span>
             <span className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase border ${
               telemetry?.backendConnected 
                 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
@@ -146,9 +147,6 @@ function MainApp() {
             }`}>
               {telemetry?.backendConnected ? 'ONLINE (CONNECTED)' : 'OFFLINE (FALLBACK)'}
             </span>
-          </p>
-          <p>
-            B.Tech Major Project • Hiten Patel
           </p>
         </div>
       </footer>
